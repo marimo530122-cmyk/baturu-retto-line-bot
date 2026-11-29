@@ -1,6 +1,7 @@
 # 無料ツールのページだけを GitHub Pages に公開する。リポジトリ全体は公開しない。
 #   規約チェッカー        terms-checker/index.html  → サイトのトップ(/)
 #   ブラウザ情報もれ診断  browser-check/index.html  → /browser-check/
+#   Threads 紹介用の画像  threads-images/*.png      → /threads-images/(投稿に画像を付けるための公開アドレス)
 # 事前に Settings → Pages → Source を「GitHub Actions」にしておくこと(一度だけ)。
 name: terms-checker-pages
 
@@ -10,6 +11,7 @@ on:
     paths:
       - 'terms-checker/**'
       - 'browser-check/**'
+      - 'threads-images/**'
       - '.github/workflows/terms-checker-pages.yml'
   workflow_dispatch:
 
@@ -35,6 +37,8 @@ jobs:
           mkdir -p _site/browser-check
           cp terms-checker/index.html _site/index.html
           cp browser-check/index.html _site/browser-check/index.html
+          mkdir -p _site/threads-images
+          cp threads-images/*.png _site/threads-images/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
