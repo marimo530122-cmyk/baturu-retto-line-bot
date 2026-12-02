@@ -1,7 +1,7 @@
 {
   "passed": true,
   "failures": [],
-  "ranAt": "2026-11-30T03:38:51.027Z",
+  "ranAt": "2026-12-02T07:37:09.676Z",
   "inputs": {
     "benign": {
       "file": "benign-samples.json",
@@ -229,9 +229,29 @@
       {
         "id": "screen_share_money",
         "source": "^(?=.*画面(を)?共有)(?=.*(暗号資産|仮想通貨|送金|振り?込|入金|(お金|現金)を?借り|借金|ローン|消費者金融|ネットバンキング|パスワード|暗証))"
+      },
+      {
+        "id": "ref_number_input",
+        "source": "整理番号[^。]{0,15}(入力|打ち込|打って|押して)"
+      },
+      {
+        "id": "police_cooperation_request",
+        "source": "(県警|府警|道警|警視庁)(から|より)?[^。]{0,10}(捜査協力|協力)の?(要請|依頼)"
+      },
+      {
+        "id": "line_suspension",
+        "source": "(回線|電話)(が|は)?[^。]{0,6}(停止され|止められ|利用停止|使えなくなり)"
+      },
+      {
+        "id": "damage_report_video",
+        "source": "^(?=.*被害届)(?=.*(ビデオ通話|テレビ電話|LINE|ライン|スカイプ|ズーム|Zoom|オンライン))"
+      },
+      {
+        "id": "name_lending",
+        "source": "名義[^。]{0,8}(貸し|貸して|貸す|お借り|借りたい)|(お名前|名前)だけ[^。]{0,6}(貸し|お借り|借り)"
       }
     ],
-    "rulesSha256": "b6941d423b10e3b440d7b9ffe6781570c0017d3858101c5db182c347d616abd2"
+    "rulesSha256": "5ebebad93c70cc9a65735fa3791810b2d2c56a41026a9c2c3953765c6c559cfe"
   },
   "summary": {
     "benignTotal": 93,
