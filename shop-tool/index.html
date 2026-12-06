@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 外部との通信を止める。写真・データは端末の中(IndexedDB)だけに置く -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>お店の毎日帳</title>
+<style>
+:root {
+  --bg:#f6f5f1; --panel:#fff; --text:#1c1c1a; --muted:#5e5e58; --line:#d8d7d0;
+  --accent:#1f5fbf; --accent-text:#fff; --ok:#1d7a3a; --ok-bg:#dcf2e2; --ng:#b3261e; --ng-bg:#fde2df;
+  --warn-bg:#fff3d1; --warn-line:#d9a400; --demo-bg:#5b3d99; --demo-text:#fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:#151513; --panel:#21211e; --text:#ecebe6; --muted:#a6a59d; --line:#3a3a35;
+    --accent:#5b9bff; --accent-text:#0b1a33; --ok:#7fd69a; --ok-bg:#173b23; --ng:#ff8a80; --ng-bg:#4a1f1c;
+    --warn-bg:#3a3010; --warn-line:#c9a227; --demo-bg:#7c5cc4; --demo-text:#fff;
+  }
+}
+:root[data-theme="dark"] {
+  --bg:#151513; --panel:#21211e; --text:#ecebe6; --muted:#a6a59d; --line:#3a3a35;
+  --accent:#5b9bff; --accent-text:#0b1a33; --ok:#7fd69a; --ok-bg:#173b23; --ng:#ff8a80; --ng-bg:#4a1f1c;
+  --warn-bg:#3a3010; --warn-line:#c9a227; --demo-bg:#7c5cc4; --demo-text:#fff;
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; font-size:17px; line-height:1.6; }
+main { max-width:640px; margin:0 auto; padding:12px 16px 110px; }
+h1 { font-size:1.35rem; margin:6px 0 10px; }
+h2 { font-size:1.1rem; margin:22px 0 8px; }
+p { margin:0 0 8px; }
+.muted { color:var(--muted); font-size:.9rem; }
+.demo-bar { background:var(--demo-bg); color:var(--demo-text); text-align:center; padding:6px 12px; font-weight:700; font-size:.92rem; }
+.tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.tile { display:flex; flex-direction:column; justify-content:space-between; min-height:104px; padding:14px; border-radius:16px; background:var(--panel); border:1px solid var(--line); color:var(--text); text-decoration:none; font:inherit; text-align:left; cursor:pointer; }
+.tile b { font-size:1.15rem; }
+.tile .count { font-size:.95rem; font-weight:700; }
+.tile .count.todo { color:var(--ng); }
+.tile .count.done { color:var(--ok); }
+.tile.wide { grid-column:1 / -1; min-height:64px; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+.card.ng { border:2px solid var(--ng); background:var(--ng-bg); }
+.card.ok { border-color:var(--ok); }
+.row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.row .grow { flex:1 1 140px; min-width:0; }
+button, .btn { font:inherit; min-height:48px; padding:10px 16px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--text); cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+button.primary, .btn.primary { background:var(--accent); color:var(--accent-text); border-color:var(--accent); font-weight:700; }
+button.small { min-height:40px; padding:6px 12px; font-size:.9rem; }
+button.ng { border-color:var(--ng); color:var(--ng); }
+button.okb { border-color:var(--ok); color:var(--ok); }
+button[aria-pressed="true"] { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+input, select, textarea { font:inherit; width:100%; min-height:48px; padding:10px 12px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--text); }
+input.qty { width:110px; text-align:right; font-size:1.2rem; }
+label { display:block; font-weight:700; margin:10px 0 4px; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; }
+.chips button { min-height:44px; }
+.badge { display:inline-block; border-radius:999px; padding:0 10px; font-size:.82rem; font-weight:700; }
+.badge.ng { background:var(--ng-bg); color:var(--ng); border:1px solid var(--ng); }
+.badge.ok { background:var(--ok-bg); color:var(--ok); }
+.badge.corr { background:var(--warn-bg); color:var(--text); border:1px solid var(--warn-line); }
+.note { background:var(--warn-bg); border:1px solid var(--warn-line); border-radius:12px; padding:10px 12px; font-size:.9rem; margin:12px 0; }
+.sum { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+.sum div { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:8px; text-align:center; }
+.sum b { display:block; font-size:1.05rem; }
+.list-item { display:flex; justify-content:space-between; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); }
+.thumb { width:72px; height:72px; object-fit:cover; border-radius:8px; border:1px solid var(--line); }
+.bottom { position:fixed; left:0; right:0; bottom:0; background:var(--panel); border-top:1px solid var(--line); padding:8px 16px calc(8px + env(safe-area-inset-bottom)); display:flex; gap:8px; justify-content:center; }
+.bottom button { flex:1; max-width:300px; }
+dialog { border:none; border-radius:16px; padding:16px; width:min(560px, calc(100vw - 24px)); background:var(--panel); color:var(--text); }
+dialog::backdrop { background:rgba(0,0,0,.45); }
+details summary { cursor:pointer; color:var(--accent); min-height:40px; display:flex; align-items:center; }
+.hidden { display:none !important; }
+pre.copy { white-space:pre-wrap; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; font-size:1rem; }
+.toast { position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:10px 16px; border-radius:12px; z-index:10; font-size:.95rem; }
+</style>
+</head>
+<body>
+<div id="demoBar" class="demo-bar hidden">デモ中(サンプルのデータです。本番のデータとは別に保存しています)</div>
+<main id="app"></main>
+<nav class="bottom"><button id="homeBtn" type="button">ホームへ</button></nav>
+<dialog id="dlg"></dialog>
+
+<script>
+'use strict';
+// =====================================================================
+// お店の毎日帳(段階1)
+// - データと写真は、この端末のブラウザの中(IndexedDB)だけに保存する。外へは送らない。
+// - 保存した記録は消さない。直すときは「訂正」として新しい版を足す(前の版も残る)。
+// - デモ(サンプル)は別の保存場所(DB名)を使い、本番のデータと混ざらない。
+// =====================================================================
+
+const SCHEMA = 1;
+const APP_ID = 'shop-tool';
+const MODE_KEY = 'shop-tool-mode';
+function getMode() { try { return localStorage.getItem(MODE_KEY) === 'demo' ? 'demo' : 'real'; } catch (e) { return 'real'; } }
+function setMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* 保存できない環境でも動く */ } }
+let MODE = getMode();
+const dbName = () => (MODE === 'demo' ? 'shop-tool-demo' : 'shop-tool-real');
+
+// ---------- 道具 ----------
+const $ = (s) => document.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return e;
+}
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2));
+const nowIso = () => new Date().toISOString();
+function localDate(d = new Date()) { const z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
+const today = () => localDate();
+const monthOf = (date) => String(date).slice(0, 7);
+function fmtTime(iso) { const d = new Date(iso); return `${localDate(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+const yen = (n) => (Number(n) || 0).toLocaleString('ja-JP') + '円';
+function toast(msg) { const t = h('div', { class: 'toast', role: 'status' }, msg); document.body.append(t); setTimeout(() => t.remove(), 2200); }
+
+// ---------- 保存(IndexedDB) ----------
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(dbName(), SCHEMA);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('meta');
+      d.createObjectStore('masters', { keyPath: 'id' });
+      const rs = d.createObjectStore('records', { keyPath: 'rid' });
+      rs.createIndex('entity', 'entityId');
+      d.createObjectStore('photos', { keyPath: 'pid' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function idb(store, mode, fn) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction(store, mode);
+    const out = fn(tx.objectStore(store));
+    tx.oncomplete = () => res(out && 'result' in out ? out.result : undefined);
+    tx.onerror = () => rej(tx.error);
+  });
+}
+const getAll = (store) => idb(store, 'readonly', (s) => s.getAll());
+const put = (store, val, key) => idb(store, 'readwrite', (s) => (key === undefined ? s.put(val) : s.put(val, key)));
+// 消すのは「バックアップから戻す」ときの入れ替えだけ(利用者が確かめたあと)
+const clearStore = (store) => idb(store, 'readwrite', (s) => s.clear());
+
+const S = { masters: [], records: [], meta: {} };
+async function loadAll() {
+  S.masters = await getAll('masters');
+  S.records = await getAll('records');
+  const keys = await idb('meta', 'readonly', (s) => s.getAllKeys());
+  const vals = await getAll('meta');
+  S.meta = {}; keys.forEach((k, i) => { S.meta[k] = vals[i]; });
+}
+async function setMeta(k, v) { S.meta[k] = v; await put('meta', v, k); }
+
+// ---------- 記録(足すだけ。訂正は新しい版) ----------
+// 1件 = { rid, entityId, kind, version, supersedes, data, createdAt, reason }
+function versionsOf(entityId) { return S.records.filter((r) => r.entityId === entityId).sort((a, b) => a.version - b.version); }
+function latest(entityId) { const v = versionsOf(entityId); return v[v.length - 1] || null; }
+function currentRecords(kind) {
+  const m = new Map();
+  for (const r of S.records) if (r.kind === kind) { const c = m.get(r.entityId); if (!c || r.version > c.version) m.set(r.entityId, r); }
+  return [...m.values()];
+}
+async function appendRecord(kind, entityId, data, reason) {
+  const prev = latest(entityId);
+  const rec = { rid: uid(), entityId, kind, version: prev ? prev.version + 1 : 1, supersedes: prev ? prev.rid : null, data, createdAt: nowIso(), reason: reason || (prev ? '訂正' : '') };
+  await put('records', rec);
+  S.records.push(rec);
+  return rec;
+}
+
+// ---------- 台帳(品目・場所・チェック項目) ----------
+// 消さずに「使わない」にする。変えたときは前の内容を history に残す
+const masters = (type, all) => S.masters.filter((m) => m.type === type && (all || m.active !== false)).sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.createdAt).localeCompare(b.createdAt));
+const masterById = (id) => S.masters.find((m) => m.id === id);
+async function saveMaster(type, fields, id) {
+  const cur = id ? masterById(id) : null;
+  const t = nowIso();
+  const m = cur
+    ? { ...cur, ...fields, updatedAt: t, history: [...(cur.history || []), { at: t, before: Object.fromEntries(Object.keys(fields).map((k) => [k, cur[k]])) }] }
+    : { id: uid(), type, active: true, order: masters(type, true).length, createdAt: t, updatedAt: t, history: [], ...fields };
+  await put('masters', m);
+  const i = S.masters.findIndex((x) => x.id === m.id);
+  if (i >= 0) S.masters[i] = m; else S.masters.push(m);
+  return m;
+}
+
+// ---------- 経理の科目(将来の複式簿記・青色申告に向けた保存枠つき) ----------
+const PAY = { cash: { label: '現金', account: '現金' }, bank: { label: '口座・カード', account: '普通預金' } };
+const TAX_TYPES = { taxable: '課税', reduced: '課税(軽減)', exempt: '非課税', outside: '不課税', unknown: 'わからない(あとで確認)' };
+const CATEGORIES = {
+  sale: [ { name: '売上', account: '売上高', tax: 'reduced', rate: 8 }, { name: '雑収入', account: '雑収入', tax: 'unknown', rate: null } ],
+  purchase: [ { name: '仕入(食材)', account: '仕入高', tax: 'reduced', rate: 8 }, { name: '仕入(その他)', account: '仕入高', tax: 'taxable', rate: 10 } ],
+  expense: [
+    { name: '消耗品', account: '消耗品費', tax: 'taxable', rate: 10 }, { name: '包装・容器', account: '荷造運賃', tax: 'taxable', rate: 10 },
+    { name: '水道光熱', account: '水道光熱費', tax: 'taxable', rate: 10 }, { name: '通信', account: '通信費', tax: 'taxable', rate: 10 },
+    { name: '家賃', account: '地代家賃', tax: 'unknown', rate: null }, { name: '修理', account: '修繕費', tax: 'taxable', rate: 10 },
+    { name: '交通', account: '旅費交通費', tax: 'taxable', rate: 10 }, { name: '広告', account: '広告宣伝費', tax: 'taxable', rate: 10 },
+    { name: '手数料', account: '支払手数料', tax: 'taxable', rate: 10 }, { name: 'その他', account: '雑費', tax: 'unknown', rate: null },
+  ],
+};
+const KIND_LABEL = { sale: '売上', purchase: '仕入', expense: '経費' };
+function catOf(kind, name) { return (CATEGORIES[kind] || []).find((c) => c.name === name) || null; }
+// 借方・貸方は、入力から自動で入れる(画面では「くわしく」の中だけに出す)
+function autoEntry(kind, catName, pay, amount) {
+  const c = catOf(kind, catName); const acc = c ? c.account : '雑費'; const money = PAY[pay] ? PAY[pay].account : '現金';
+  return kind === 'sale' ? { debit: { account: money, amount }, credit: { account: acc, amount } } : { debit: { account: acc, amount }, credit: { account: money, amount } };
+}
+function closing(month) { return (S.meta.closings || {})[month] || { status: 'open', history: [] }; }
+async function setClosing(month, status) {
+  const all = { ...(S.meta.closings || {}) }; const cur = closing(month);
+  all[month] = { status, history: [...(cur.history || []), { status, at: nowIso() }] };
+  await setMeta('closings', all);
+}
+
+// ---------- 写真(端末の中で縮めて保存) ----------
+const photoUrlCache = new Map();
+async function savePhoto(file) {
+  const img = await new Promise((res, rej) => { const u = URL.createObjectURL(file); const i = new Image(); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = () => rej(new Error('写真を読めませんでした')); i.src = u; });
+  const MAX = 1280; const k = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.72));
+  const p = { pid: uid(), blob, type: 'image/jpeg', width: c.width, height: c.height, createdAt: nowIso() };
+  await put('photos', p);
+  return p.pid;
+}
+async function photoUrl(pid) {
+  if (photoUrlCache.has(pid)) return photoUrlCache.get(pid);
+  const p = await idb('photos', 'readonly', (s) => s.get(pid));
+  if (!p) return null;
+  const u = URL.createObjectURL(p.blob); photoUrlCache.set(pid, u); return u;
+}
+
+// ---------- 計算 ----------
+function lastCount(itemId, beforeOrOn) {
+  const list = currentRecords('count').filter((r) => r.data.itemId === itemId && !r.data.void && (!beforeOrOn || r.data.date <= beforeOrOn)).sort((a, b) => a.data.date.localeCompare(b.data.date));
+  return list[list.length - 1] || null;
+}
+function prevCount(itemId, date) { return lastCount(itemId, (() => { const d = new Date(date + 'T00:00:00'); d.setDate(d.getDate() - 1); return localDate(d); })()); }
+function todayCount(itemId) { const r = latest(`count|${today()}|${itemId}`); return r && !r.data.void ? r : null; }
+function shortages() {
+  return masters('item').map((it) => { const c = lastCount(it.id); return { it, c }; })
+    .filter(({ it, c }) => c && it.min != null && it.min !== '' && Number(c.data.qty) < Number(it.min))
+    .map(({ it, c }) => ({ it, qty: Number(c.data.qty), date: c.data.date, need: Number(it.min) - Number(c.data.qty) }));
+}
+function tempOk(place, v) { if (place.min !== '' && place.min != null && v < Number(place.min)) return false; if (place.max !== '' && place.max != null && v > Number(place.max)) return false; return true; }
+const todays = (kind, key) => currentRecords(kind).filter((r) => !r.data.void && String(r.data.at || r.data.date || '').slice(0, 10) === today() && (!key || r.data[key.k] === key.v));
+function homeCounts() {
+  const items = masters('item'); const places = masters('place'); const hyg = masters('hygiene');
+  return {
+    count: items.filter((i) => !todayCount(i.id)).length, countTotal: items.length,
+    short: shortages().length,
+    temp: places.filter((p) => !currentRecords('temp').some((r) => !r.data.void && r.data.placeId === p.id && localDate(new Date(r.data.at)) === today())).length, tempTotal: places.length,
+    hyg: hyg.filter((x) => { const r = latest(`hyg|${today()}|${x.id}`); return !r || r.data.void; }).length, hygTotal: hyg.length,
+    receipt: currentRecords('txn').filter((r) => !r.data.void && r.data.date === today()).length,
+  };
+}
+
+// ---------- 画面 ----------
+const app = () => $('#app');
+function page(title, ...kids) { const a = app(); a.replaceChildren(h('h1', null, title), ...kids.flat(Infinity).filter((k) => k != null && k !== false)); window.scrollTo(0, 0); }
+function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+
+function renderHome() {
+  const c = homeCounts();
+  const tile = (hash, title, text, todo) => h('a', { class: 'tile', href: hash, 'data-tile': hash.slice(1) }, h('b', null, title), h('span', { class: 'count ' + (todo ? 'todo' : 'done') }, text));
+  page('今日やること',
+    h('div', { class: 'tiles' },
+      tile('#count', '棚卸し', c.countTotal ? (c.count ? `あと ${c.count} 品` : '今日は済み') : '品目を登録', c.count > 0 || !c.countTotal),
+      tile('#short', '足りない物', c.short ? `${c.short} 品` : 'なし', c.short > 0),
+      tile('#temp', '温度チェック', c.tempTotal ? (c.temp ? `あと ${c.temp} か所` : '今日は済み') : '場所を登録', c.temp > 0 || !c.tempTotal),
+      tile('#hyg', '衛生チェック', c.hygTotal ? (c.hyg ? `あと ${c.hyg} 項目` : '今日は済み') : '項目を登録', c.hyg > 0 || !c.hygTotal),
+      h('a', { class: 'tile wide', href: '#receipt', 'data-tile': 'receipt' }, h('b', null, 'レシート・売上の記録'), h('span', { class: 'count' }, `今日 ${c.receipt} 件`)),
+    ),
+    h('h2', null, 'そのほか'),
+    h('div', { class: 'tiles' },
+      h('a', { class: 'tile', href: '#settings' }, h('b', null, '設定'), h('span', { class: 'muted' }, '品目・場所・チェック項目')),
+      h('a', { class: 'tile', href: '#backup' }, h('b', null, 'バックアップ'), h('span', { class: 'muted' }, backupHint())),
+      h('a', { class: 'tile', href: '#startup' }, h('b', null, '開業・会社設立を考えたら'), h('span', { class: 'muted' }, '確かめることの一覧')),
+      h('a', { class: 'tile', href: '#about' }, h('b', null, '使い方・注意'), h('span', { class: 'muted' }, 'はじめに読む')),
+    ),
+    h('div', { class: 'card' },
+      h('p', null, MODE === 'demo' ? '今はデモ(サンプル)です。触っても本番のデータには入りません。' : '今は本番のデータです。'),
+      h('button', { type: 'button', id: 'modeBtn', onclick: switchMode }, MODE === 'demo' ? '本番に戻る' : 'デモ(サンプル)を見る')),
+    h('p', { class: 'muted' }, 'データはこの端末の中だけに保存しています。端末の故障や機種変更に備えて、ときどき「バックアップ」で書き出してください。'),
+  );
+}
+function backupHint() { const t = S.meta.lastBackupAt; if (!t) return 'まだ書き出していません'; const days = Math.floor((Date.now() - new Date(t)) / 86400000); return days === 0 ? '今日書き出し済み' : `${days}日前に書き出し`; }
+async function switchMode() { MODE = MODE === 'demo' ? 'real' : 'demo'; setMode(MODE); db.close(); await boot(); location.hash = '#home'; render(); }
+
+// ---- 棚卸し ----
+let countFilter = false;
+function renderCount() {
+  const items = masters('item');
+  const list = h('div', { id: 'countList' });
+  const draw = () => {
+    list.replaceChildren();
+    const shown = items.filter((it) => !countFilter || !todayCount(it.id));
+    if (!items.length) list.append(h('p', { class: 'muted' }, 'まだ品目がありません。下の「品目を足す」から登録してください。'));
+    else if (!shown.length) list.append(h('p', { class: 'muted' }, '未入力の品目はありません。'));
+    for (const it of shown) {
+      const tc = todayCount(it.id); const pc = prevCount(it.id, today());
+      const inp = h('input', { class: 'qty', type: 'number', inputmode: 'decimal', step: 'any', min: '0', 'aria-label': `${it.name}の数`, value: tc ? tc.data.qty : '', 'data-item': it.id });
+      inp.addEventListener('change', async () => {
+        if (inp.value === '') return;
+        const entity = `count|${today()}|${it.id}`;
+        await appendRecord('count', entity, { date: today(), itemId: it.id, qty: Number(inp.value), unit: it.unit }, latest(entity) ? '入力し直し' : '');
+        inp.closest('.card').classList.add('ok'); toast(`${it.name} を保存しました`);
+      });
+      list.append(h('div', { class: 'card' + (tc ? ' ok' : '') },
+        h('div', { class: 'row' },
+          h('div', { class: 'grow' }, h('b', null, it.name), h('div', { class: 'muted' }, [it.place, it.min !== '' && it.min != null ? `最低 ${it.min}${it.unit}` : ''].filter(Boolean).join('・')),
+            h('div', { class: 'muted' }, pc ? `前回 ${pc.data.qty}${it.unit}(${pc.data.date})` : '前回の記録なし')),
+          inp, h('span', null, it.unit))));
+    }
+  };
+  draw();
+  const fbtn = h('button', { type: 'button', id: 'filterBtn', 'aria-pressed': String(countFilter), onclick: () => { countFilter = !countFilter; fbtn.setAttribute('aria-pressed', String(countFilter)); draw(); } }, '未入力だけ表示');
+  page('棚卸し(今日の数)',
+    h('p', { class: 'muted' }, '数を入れると、その場で保存します。途中でやめても、あとから続きができます。'),
+    h('div', { class: 'row' }, fbtn, h('a', { class: 'btn', href: '#short' }, '足りない物を見る')),
+    list,
+    h('button', { type: 'button', id: 'addItemBtn', onclick: () => itemDialog() }, '＋ 品目を足す'));
+}
+
+function itemDialog(id) {
+  const m = id ? masterById(id) : {};
+  const places = [...new Set(masters('item', true).map((x) => x.place).filter(Boolean))];
+  const f = { name: h('input', { id: 'f_name', value: m.name || '', required: true }), unit: h('input', { id: 'f_unit', value: m.unit || '個', list: 'units' }), place: h('input', { id: 'f_place', value: m.place || '', list: 'places' }), min: h('input', { id: 'f_min', type: 'number', inputmode: 'decimal', step: 'any', value: m.min ?? '' }) };
+  openDialog(id ? '品目を直す' : '品目を足す', [
+    h('label', { for: 'f_name' }, '品名'), f.name,
+    h('label', { for: 'f_unit' }, '単位'), f.unit, h('datalist', { id: 'units' }, ['個', 'kg', 'g', '本', 'パック', '箱', '袋', 'L', '枚'].map((u) => h('option', { value: u }))),
+    h('label', { for: 'f_place' }, '保管場所'), f.place, h('datalist', { id: 'places' }, places.map((u) => h('option', { value: u }))),
+    h('label', { for: 'f_min' }, '最低在庫(これより少ないと「足りない物」に出ます)'), f.min,
+  ], async () => {
+    if (!f.name.value.trim()) { toast('品名を入れてください'); return false; }
+    await saveMaster('item', { name: f.name.value.trim(), unit: f.unit.value.trim() || '個', place: f.place.value.trim(), min: f.min.value === '' ? '' : Number(f.min.value) }, id);
+    render(); return true;
+  });
+}
+
+// ---- 足りない物 ----
+function shortageText(list) { return ['【買い物・発注メモ】' + today(), ...list.map((s) => `・${s.it.name} あと${round(s.need)}${s.it.unit}(今${s.qty}${s.it.unit}/最低${s.it.min}${s.it.unit})`)].join('\n'); }
+const round = (n) => Math.round(n * 100) / 100;
+function renderShort() {
+  const list = shortages();
+  const text = shortageText(list);
+  page('足りない物',
+    h('p', { class: 'muted' }, '最後に数えた数が「最低在庫」より少ない品目です。足りない量は「最低在庫との差」で出しています(使う量の予測はしていません)。'),
+    list.length ? h('div', null, list.map((s) => h('div', { class: 'card ng', 'data-short': s.it.id }, h('b', null, s.it.name), h('div', null, `あと ${round(s.need)}${s.it.unit}`), h('div', { class: 'muted' }, `今 ${s.qty}${s.it.unit}(${s.date})/最低 ${s.it.min}${s.it.unit}`)))) : h('p', null, '足りない物はありません。'),
+    list.length ? h('pre', { class: 'copy', id: 'shortText' }, text) : null,
+    list.length ? h('button', { type: 'button', class: 'primary', id: 'copyBtn', onclick: () => copyText(text) }, 'メモをコピー') : null);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast('コピーしました'); }
+  catch (e) { const t = h('textarea', { readonly: true }, text); document.body.append(t); t.select(); try { document.execCommand('copy'); toast('コピーしました'); } catch (e2) { toast('コピーできませんでした。長押しで選んでください'); } t.remove(); }
+}
+
+// ---- 温度チェック ----
+function renderTemp() {
+  const places = masters('place');
+  const todayRecs = currentRecords('temp').filter((r) => !r.data.void && localDate(new Date(r.data.at)) === today()).sort((a, b) => b.data.at.localeCompare(a.data.at));
+  page('温度チェック',
+    h('p', { class: 'muted' }, '温度を入れて「記録」を押すと、日時も一緒に残ります。基準から外れたら赤く出るので、どうしたかをメモしてください。'),
+    places.length ? null : h('p', null, 'まだ場所がありません。「設定」から冷蔵庫・冷凍庫などを登録してください。'),
+    places.map((p) => {
+      const inp = h('input', { class: 'qty', type: 'number', inputmode: 'decimal', step: '0.1', 'aria-label': `${p.name}の温度`, 'data-place': p.id });
+      return h('div', { class: 'card' }, h('div', { class: 'row' },
+        h('div', { class: 'grow' }, h('b', null, p.name), h('div', { class: 'muted' }, `基準 ${rangeText(p)}`)),
+        inp, h('span', null, '℃'),
+        h('button', { type: 'button', class: 'primary small', 'data-rec': p.id, onclick: async () => {
+          if (inp.value === '') { toast('温度を入れてください'); return; }
+          const v = Number(inp.value); const ok = tempOk(p, v);
+          await appendRecord('temp', uid(), { placeId: p.id, placeName: p.name, value: v, min: p.min, max: p.max, ok, at: nowIso(), memo: '' });
+          toast(ok ? '記録しました' : '基準から外れています。対応をメモしてください'); render();
+        } }, '記録')));
+    }),
+    h('h2', null, '今日の記録'),
+    todayRecs.length ? todayRecs.map((r) => recordCard(r, `${r.data.placeName} ${r.data.value}℃`, r.data.ok, 'temp')) : h('p', { class: 'muted' }, 'まだありません。'));
+}
+const rangeText = (p) => `${p.min !== '' && p.min != null ? p.min + '℃' : ''}〜${p.max !== '' && p.max != null ? p.max + '℃' : ''}`;
+// 記録1件の表示(基準外は赤・対応メモ・訂正・履歴)
+function recordCard(r, title, ok, kind) {
+  const vs = versionsOf(r.entityId);
+  const memoArea = h('textarea', { rows: 2, placeholder: '例:扉を閉め直し、30分後にもう一度測った', 'data-memo': r.entityId }, r.data.memo || '');
+  return h('div', { class: 'card' + (ok ? '' : ' ng'), 'data-entity': r.entityId },
+    h('div', { class: 'row' }, h('b', { class: 'grow' }, title), ok ? h('span', { class: 'badge ok' }, '基準内') : h('span', { class: 'badge ng' }, '基準外'), vs.length > 1 ? h('span', { class: 'badge corr' }, '訂正あり') : null),
+    h('div', { class: 'muted' }, fmtTime(r.data.at || r.createdAt)),
+    ok && !r.data.memo ? null : h('div', null, h('label', null, ok ? 'メモ' : '対応メモ'), memoArea,
+      h('button', { type: 'button', class: 'small', 'data-savememo': r.entityId, onclick: async () => { await appendRecord(kind, r.entityId, { ...r.data, memo: memoArea.value.trim() }, '対応メモ'); toast('メモを残しました'); render(); } }, 'メモを残す')),
+    h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'small', 'data-correct': r.entityId, onclick: () => correctValueDialog(kind, r) }, '訂正'),
+      vs.length > 1 ? h('button', { type: 'button', class: 'small', onclick: () => historyDialog(r.entityId) }, '履歴') : null));
+}
+function correctValueDialog(kind, r) {
+  const v = h('input', { id: 'c_value', type: 'number', inputmode: 'decimal', step: 'any', value: r.data.value ?? '' });
+  const why = h('input', { id: 'c_reason', placeholder: '例:打ち間違い' });
+  openDialog('訂正する', [h('p', { class: 'muted' }, '前の記録は消さずに残し、訂正した内容を足します。'), h('label', { for: 'c_value' }, '正しい値'), v, h('label', { for: 'c_reason' }, '訂正の理由'), why], async () => {
+    if (!why.value.trim()) { toast('訂正の理由を入れてください'); return false; }
+    const val = Number(v.value); const ref = kind === 'temp' ? { min: r.data.min, max: r.data.max } : { min: r.data.min, max: r.data.max };
+    await appendRecord(kind, r.entityId, { ...r.data, value: val, ok: tempOk(ref, val) }, '訂正:' + why.value.trim());
+    render(); return true;
+  });
+}
+function historyDialog(entityId) {
+  const vs = versionsOf(entityId);
+  openDialog('記録の履歴(消さずに残しています)', vs.map((r) => h('div', { class: 'card' },
+    h('b', null, `第${r.version}版 ${fmtTime(r.createdAt)}`), r.reason ? h('div', { class: 'muted' }, r.reason) : null,
+    h('div', { class: 'muted' }, summary(r)))), null);
+}
+function summary(r) {
+  const d = r.data; if (d.void) return '取り消し';
+  if (r.kind === 'temp') return `${d.placeName} ${d.value}℃ ${d.memo ? '/メモ:' + d.memo : ''}`;
+  if (r.kind === 'ccp') return `${d.name} ${d.value ?? ''}${d.unit || ''} ${d.ok ? '基準内' : '基準外'} ${d.memo ? '/メモ:' + d.memo : ''}`;
+  if (r.kind === 'hyg') return `${d.name} ${d.result === 'ok' ? 'できた' : 'できなかった'} ${d.memo ? '/メモ:' + d.memo : ''}`;
+  if (r.kind === 'count') return `${d.qty}${d.unit || ''}`;
+  if (r.kind === 'txn') return `${d.date} ${KIND_LABEL[d.kind]} ${yen(d.amount)} ${d.counterparty || ''} ${d.category}`;
+  return JSON.stringify(d);
+}
+
+// ---- 衛生チェック・重要管理 ----
+function renderHyg() {
+  const items = masters('hygiene'); const ccps = masters('ccp');
+  const ccpToday = currentRecords('ccp').filter((r) => !r.data.void && localDate(new Date(r.data.at)) === today()).sort((a, b) => b.data.at.localeCompare(a.data.at));
+  page('衛生チェック',
+    h('p', { class: 'muted' }, '今日の分を「できた/できなかった」で残します。できなかったときは、どうしたかをメモしてください。'),
+    items.length ? null : h('p', null, 'まだ項目がありません。「設定」で項目を登録するか、例を入れてください。'),
+    items.map((x) => {
+      const entity = `hyg|${today()}|${x.id}`; const r = latest(entity); const res = r && !r.data.void ? r.data.result : null;
+      const memo = h('textarea', { rows: 2, placeholder: 'どうしたか(例:別の人に代わってもらった)', 'data-hygmemo': x.id }, r && r.data.memo ? r.data.memo : '');
+      const save = async (result) => { await appendRecord('hyg', entity, { date: today(), hygId: x.id, name: x.name, result, memo: result === 'ng' ? memo.value.trim() : '', at: nowIso() }, r ? '入力し直し' : ''); render(); };
+      return h('div', { class: 'card' + (res === 'ng' ? ' ng' : res === 'ok' ? ' ok' : ''), 'data-hyg': x.id },
+        h('b', null, x.name), x.help ? h('details', null, h('summary', null, 'くわしく'), h('p', { class: 'muted' }, x.help)) : null,
+        h('div', { class: 'row' },
+          h('button', { type: 'button', class: 'okb', 'aria-pressed': String(res === 'ok'), 'data-ok': x.id, onclick: () => save('ok') }, 'できた'),
+          h('button', { type: 'button', class: 'ng', 'aria-pressed': String(res === 'ng'), 'data-ng': x.id, onclick: () => save('ng') }, 'できなかった')),
+        res === 'ng' ? h('div', null, h('label', null, '対応メモ'), memo, h('button', { type: 'button', class: 'small', onclick: () => save('ng') }, 'メモを残す')) : null,
+        r && versionsOf(entity).length > 1 ? h('button', { type: 'button', class: 'small', onclick: () => historyDialog(entity) }, '履歴') : null);
+    }),
+    h('h2', null, '大事な工程の記録(加熱・冷却など)'),
+    h('p', { class: 'muted' }, 'お店で決めた「特に気をつける工程」の記録です。項目と基準は「設定」で決めます。'),
+    ccps.length ? null : h('p', { class: 'muted' }, 'まだ項目がありません。'),
+    ccps.map((c) => {
+      const inp = h('input', { class: 'qty', type: 'number', inputmode: 'decimal', step: 'any', 'aria-label': `${c.name}の値`, 'data-ccp': c.id });
+      return h('div', { class: 'card' }, h('b', null, c.name), h('div', { class: 'muted' }, `${CCP_TYPES[c.kind] || ''} 基準:${c.criterion || rangeText(c)}`),
+        h('div', { class: 'row' }, inp, h('span', null, c.unit || ''), h('button', { type: 'button', class: 'primary small', 'data-ccprec': c.id, onclick: async () => {
+          if (inp.value === '') { toast('値を入れてください'); return; }
+          const v = Number(inp.value); const ok = tempOk(c, v);
+          await appendRecord('ccp', uid(), { ccpId: c.id, name: c.name, kind: c.kind, value: v, unit: c.unit, min: c.min, max: c.max, ok, at: nowIso(), memo: '' });
+          toast(ok ? '記録しました' : '基準から外れています。対応をメモしてください'); render();
+        } }, '記録')));
+    }),
+    ccpToday.length ? h('div', null, h('h2', null, '今日の工程の記録'), ccpToday.map((r) => recordCard(r, `${r.data.name} ${r.data.value}${r.data.unit || ''}`, r.data.ok, 'ccp'))) : null);
+}
+const CCP_TYPES = { heat: '加熱', cool: '冷却', reheat: '再加熱', store: '保管', other: 'その他' };
+
+// ---- レシート・経理 ----
+let receiptMonth = monthOf(today());
+function txnsOfMonth(m) { return currentRecords('txn').filter((r) => monthOf(r.data.date) === m).sort((a, b) => b.data.date.localeCompare(a.data.date) || b.createdAt.localeCompare(a.createdAt)); }
+function monthTotals(m) {
+  const t = { sale: 0, purchase: 0, expense: 0 };
+  for (const r of txnsOfMonth(m)) if (!r.data.void) t[r.data.kind] += Number(r.data.amount) || 0;
+  return t;
+}
+function shiftMonth(m, d) { const [y, mo] = m.split('-').map(Number); const x = new Date(y, mo - 1 + d, 1); return localDate(x).slice(0, 7); }
+function renderReceipt() {
+  const m = receiptMonth; const t = monthTotals(m); const cl = closing(m);
+  const list = txnsOfMonth(m);
+  page('レシート・売上の記録',
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'small', onclick: () => { receiptMonth = shiftMonth(m, -1); render(); } }, '前の月'), h('b', { class: 'grow', style: 'text-align:center', id: 'monthLabel' }, m.replace('-', '年') + '月'), h('button', { type: 'button', class: 'small', onclick: () => { receiptMonth = shiftMonth(m, 1); render(); } }, '次の月')),
+    h('div', { class: 'sum', id: 'monthSum' },
+      h('div', null, '売上', h('b', { 'data-sum': 'sale' }, yen(t.sale))),
+      h('div', null, '仕入・経費', h('b', { 'data-sum': 'cost' }, yen(t.purchase + t.expense))),
+      h('div', null, '差し引き', h('b', { 'data-sum': 'net' }, yen(t.sale - t.purchase - t.expense)))),
+    cl.status === 'closed' ? h('p', { class: 'note' }, 'この月は「締め」てあります。入力や訂正をするときは、締めを外してください。') : null,
+    h('div', { class: 'row', style: 'margin:12px 0' },
+      h('button', { type: 'button', class: 'primary grow', id: 'newSale', onclick: () => txnDialog('sale') }, '＋ 売上'),
+      h('button', { type: 'button', class: 'primary grow', id: 'newCost', onclick: () => txnDialog('purchase') }, '＋ 仕入・経費')),
+    list.length ? list.map((r) => {
+      const d = r.data; const thumb = h('span');
+      if (d.photoIds && d.photoIds[0]) photoUrl(d.photoIds[0]).then((u) => { if (u) thumb.replaceWith(h('img', { class: 'thumb', src: u, alt: 'レシートの写真' })); });
+      return h('div', { class: 'list-item', 'data-txn': r.entityId, onclick: () => txnDetail(r.entityId), style: 'cursor:pointer' },
+        h('div', null, h('b', null, `${d.date.slice(5).replace('-', '/')} ${KIND_LABEL[d.kind]}`), h('div', { class: 'muted' }, `${d.counterparty || '(相手なし)'}・${d.category}`),
+          d.void ? h('span', { class: 'badge ng' }, '取り消し') : null, r.version > 1 ? h('span', { class: 'badge corr' }, '訂正あり') : null),
+        h('div', { style: 'text-align:right' }, h('b', null, yen(d.amount)), thumb));
+    }) : h('p', { class: 'muted' }, 'この月の記録はまだありません。'),
+    h('h2', null, '書き出し・月の締め'),
+    h('div', { class: 'row' },
+      h('button', { type: 'button', id: 'csvBtn', onclick: () => exportCsv(m) }, 'この月をCSVで書き出す'),
+      h('button', { type: 'button', id: 'closeBtn', onclick: async () => { await setClosing(m, cl.status === 'closed' ? 'open' : 'closed'); render(); } }, cl.status === 'closed' ? '締めを外す' : 'この月を締める')),
+    h('p', { class: 'muted' }, '経理の記録の補助です。申告に使う前に、科目や消費税の区分を確かめてください(わからないときは税務署や税理士に相談してください)。'));
+}
+
+function txnDialog(kind, entityId) {
+  const prev = entityId ? latest(entityId) : null; const d0 = prev ? prev.data : {};
+  let k = d0.kind || kind; let cat = d0.category || CATEGORIES[k][0].name; let pay = d0.pay || 'cash';
+  let photoIds = [...(d0.photoIds || [])];
+  const date = h('input', { id: 't_date', type: 'date', value: d0.date || today() });
+  const amount = h('input', { id: 't_amount', type: 'number', inputmode: 'numeric', min: '0', step: '1', value: d0.amount ?? '', style: 'font-size:1.3rem' });
+  const cp = h('input', { id: 't_cp', value: d0.counterparty || '', list: 'cps', placeholder: '例:〇〇青果' });
+  const cps = [...new Set(currentRecords('txn').map((r) => r.data.counterparty).filter(Boolean))];
+  const memo = h('input', { id: 't_memo', value: d0.memo || '' });
+  const reason = h('input', { id: 't_reason', placeholder: '例:金額の打ち間違い' });
+  const kindChips = h('div', { class: 'chips' }); const catChips = h('div', { class: 'chips', id: 't_cats' }); const payChips = h('div', { class: 'chips' });
+  const taxSel = h('select', { id: 't_tax' }, Object.entries(TAX_TYPES).map(([v, l]) => h('option', { value: v }, l)));
+  const rateSel = h('select', { id: 't_rate' }, [['10', '10%'], ['8', '8%'], ['', 'なし・わからない']].map(([v, l]) => h('option', { value: v }, l)));
+  const drAcc = h('input', { id: 't_dr' }); const crAcc = h('input', { id: 't_cr' });
+  const photoBox = h('div', { class: 'row', id: 't_photos' });
+  const file = h('input', { id: 't_photo', type: 'file', accept: 'image/*', capture: 'environment', class: 'hidden' });
+  const setDefaults = () => { const c = catOf(k, cat); if (c) { taxSel.value = c.tax; rateSel.value = c.rate == null ? '' : String(c.rate); } const e = autoEntry(k, cat, pay, 0); drAcc.value = e.debit.account; crAcc.value = e.credit.account; };
+  const drawChips = () => {
+    kindChips.replaceChildren(...(entityId ? ['sale', 'purchase', 'expense'] : kind === 'sale' ? ['sale'] : ['purchase', 'expense']).map((x) => h('button', { type: 'button', 'aria-pressed': String(x === k), onclick: () => { k = x; cat = CATEGORIES[k][0].name; setDefaults(); drawChips(); } }, KIND_LABEL[x])));
+    catChips.replaceChildren(...CATEGORIES[k].map((c) => h('button', { type: 'button', 'aria-pressed': String(c.name === cat), onclick: () => { cat = c.name; setDefaults(); drawChips(); } }, c.name)));
+    payChips.replaceChildren(...Object.entries(PAY).map(([v, p]) => h('button', { type: 'button', 'aria-pressed': String(v === pay), onclick: () => { pay = v; setDefaults(); drawChips(); } }, p.label)));
+  };
+  const drawPhotos = async () => { photoBox.replaceChildren(); for (const pid of photoIds) { const u = await photoUrl(pid); if (u) photoBox.append(h('img', { class: 'thumb', src: u, alt: 'レシートの写真' })); } };
+  file.addEventListener('change', async () => { if (!file.files[0]) return; try { photoIds.push(await savePhoto(file.files[0])); await drawPhotos(); toast('写真を端末に保存しました'); } catch (e) { toast(e.message); } file.value = ''; });
+  if (prev) { taxSel.value = d0.taxType || 'unknown'; rateSel.value = d0.taxRate == null ? '' : String(d0.taxRate); drAcc.value = d0.debit?.account || ''; crAcc.value = d0.credit?.account || ''; } else setDefaults();
+  drawChips(); drawPhotos();
+  openDialog(prev ? '訂正する' : (kind === 'sale' ? '売上を記録' : '仕入・経費を記録'), [
+    prev ? h('p', { class: 'muted' }, '前の内容は消さずに残し、訂正した内容を足します。') : null,
+    h('label', null, '写真(レシート)'), h('div', { class: 'row' }, h('button', { type: 'button', id: 't_photoBtn', onclick: () => file.click() }, '写真を撮る・選ぶ'), h('span', { class: 'muted' }, '写真は端末の中だけに保存')), file, photoBox,
+    h('label', null, '種類'), kindChips,
+    h('label', { for: 't_date' }, '日付'), date,
+    h('label', { for: 't_amount' }, '金額(円)'), amount,
+    h('label', { for: 't_cp' }, '相手(お店・お客さん)'), cp, h('datalist', { id: 'cps' }, cps.map((x) => h('option', { value: x }))),
+    h('label', null, '何のお金?'), catChips,
+    h('label', null, '払い方・受け取り方'), payChips,
+    h('details', null, h('summary', null, 'くわしく(消費税・帳簿の科目)'),
+      h('p', { class: 'muted' }, '自動で入れています。わからなければ、そのままで大丈夫です。あとで確かめられるよう保存します。'),
+      h('label', { for: 't_tax' }, '消費税の区分'), taxSel, h('label', { for: 't_rate' }, '税率'), rateSel,
+      h('label', { for: 't_dr' }, '借方の科目(お金の行き先)'), drAcc, h('label', { for: 't_cr' }, '貸方の科目(お金の出どころ)'), crAcc,
+      h('label', { for: 't_memo' }, 'メモ'), memo),
+    prev ? h('div', null, h('label', { for: 't_reason' }, '訂正の理由'), reason) : null,
+  ], async () => {
+    const amt = Math.round(Number(amount.value));
+    if (!date.value || !(amt > 0)) { toast('日付と金額を入れてください'); return false; }
+    if (closing(monthOf(date.value)).status === 'closed' || (prev && closing(monthOf(d0.date)).status === 'closed')) { toast('締めた月です。締めを外してから入力してください'); return false; }
+    if (prev && !reason.value.trim()) { toast('訂正の理由を入れてください'); return false; }
+    const id = entityId || uid(); const t = nowIso();
+    const data = {
+      txnId: id, date: date.value, kind: k, amount: amt, counterparty: cp.value.trim(), category: cat, pay,
+      debit: { account: drAcc.value.trim(), amount: amt }, credit: { account: crAcc.value.trim(), amount: amt },
+      taxType: taxSel.value, taxRate: rateSel.value === '' ? null : Number(rateSel.value),
+      photoIds, memo: memo.value.trim(), month: monthOf(date.value),
+      createdAt: d0.createdAt || t, updatedAt: t, void: false,
+    };
+    await appendRecord('txn', id, data, prev ? '訂正:' + reason.value.trim() : '');
+    receiptMonth = monthOf(date.value); render(); toast('保存しました'); return true;
+  });
+}
+function txnDetail(entityId) {
+  const r = latest(entityId); const d = r.data; const vs = versionsOf(entityId);
+  const photos = h('div', { class: 'row' }); (async () => { for (const pid of d.photoIds || []) { const u = await photoUrl(pid); if (u) photos.append(h('img', { class: 'thumb', src: u, alt: 'レシートの写真', style: 'width:140px;height:140px' })); } })();
+  openDialog('記録の中身', [
+    d.void ? h('p', { class: 'note' }, 'この記録は取り消しになっています(記録そのものは残しています)。') : null,
+    h('p', null, h('b', null, `${d.date} ${KIND_LABEL[d.kind]} ${yen(d.amount)}`)),
+    h('p', null, `${d.counterparty || '(相手なし)'}・${d.category}・${PAY[d.pay]?.label || ''}`),
+    h('p', { class: 'muted' }, `借方 ${d.debit?.account}/貸方 ${d.credit?.account}・${TAX_TYPES[d.taxType] || ''}${d.taxRate ? ' ' + d.taxRate + '%' : ''}`),
+    photos,
+    h('h2', null, '履歴'), vs.map((v) => h('div', { class: 'muted', 'data-version': v.version }, `第${v.version}版 ${fmtTime(v.createdAt)} ${v.reason || '最初の記録'}:${summary(v)}`)),
+    h('div', { class: 'row', style: 'margin-top:12px' },
+      h('button', { type: 'button', id: 'txnCorrect', onclick: () => { closeDialog(); txnDialog(d.kind, entityId); } }, '訂正する'),
+      d.void ? null : h('button', { type: 'button', class: 'ng', id: 'txnVoid', onclick: async () => {
+        if (closing(monthOf(d.date)).status === 'closed') { toast('締めた月です。締めを外してから操作してください'); return; }
+        const why = window.prompt('取り消しの理由(例:二重に入れた)'); if (!why) return;
+        await appendRecord('txn', entityId, { ...d, void: true, updatedAt: nowIso() }, '取り消し:' + why); closeDialog(); render();
+      } }, '取り消す')),
+  ], null);
+}
+function csvCell(v) { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+function exportCsv(m) {
+  const head = ['取引ID', '日付', '区分', '金額', '取引先', '科目', '借方科目', '借方金額', '貸方科目', '貸方金額', '消費税区分', '税率', '証憑の数', '証憑ID', '版', '訂正の理由', '作成日時', '更新日時', '取り消し', '月', '月次締め', 'メモ'];
+  const rows = txnsOfMonth(m).slice().reverse().map((r) => { const d = r.data; return [d.txnId, d.date, KIND_LABEL[d.kind], d.amount, d.counterparty, d.category, d.debit?.account, d.debit?.amount, d.credit?.account, d.credit?.amount, TAX_TYPES[d.taxType] || '', d.taxRate ?? '', (d.photoIds || []).length, (d.photoIds || []).join(' '), r.version, r.reason, d.createdAt, d.updatedAt, d.void ? 'はい' : '', d.month, closing(m).status === 'closed' ? '締め済み' : '未', d.memo]; });
+  const csv = '﻿' + [head, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
+  download(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${MODE === 'demo' ? 'demo-' : ''}取引-${m}.csv`);
+  return csv;
+}
+function download(blob, name) { const u = URL.createObjectURL(blob); const a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+
+// ---- 設定 ----
+function renderSettings() {
+  const sec = (title, type, line, onAdd, extra) => h('div', null, h('h2', null, title),
+    masters(type, true).map((m) => h('div', { class: 'list-item' + (m.active === false ? ' muted' : '') },
+      h('div', null, h('b', null, m.name + (m.active === false ? '(使わない)' : '')), h('div', { class: 'muted' }, line(m))),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'small', onclick: () => onAdd(m.id) }, '直す'),
+        h('button', { type: 'button', class: 'small', onclick: async () => { await saveMaster(type, { active: m.active === false }, m.id); render(); } }, m.active === false ? '使う' : '使わない')))),
+    h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { type: 'button', 'data-add': type, onclick: () => onAdd() }, '＋ 足す'), extra || null));
+  page('設定',
+    h('p', { class: 'muted' }, '項目は消さずに「使わない」にできます(前の記録の意味が変わらないようにするため)。'),
+    sec('品目(棚卸し)', 'item', (m) => `${m.place || ''} 単位:${m.unit} 最低:${m.min ?? ''}`, itemDialog),
+    sec('温度をはかる場所', 'place', (m) => `基準 ${rangeText(m)}`, placeDialog),
+    sec('衛生チェックの項目', 'hygiene', (m) => m.help || '', hygDialog, h('button', { type: 'button', id: 'hygExample', onclick: async () => { await addHygExamples(); render(); } }, '例を入れる')),
+    sec('大事な工程(加熱・冷却など)', 'ccp', (m) => `${CCP_TYPES[m.kind] || ''} ${m.criterion || rangeText(m)}`, ccpDialog),
+    h('p', { class: 'note' }, '衛生の項目や基準は、お店の決め事と、業界団体の「手引書」(業種別)に合わせて決めてください。この画面の例は出発点で、これで足りるとは限りません。'));
+}
+function placeDialog(id) {
+  const m = id ? masterById(id) : {};
+  const name = h('input', { id: 'p_name', value: m.name || '', placeholder: '例:冷蔵庫1' }); const min = h('input', { id: 'p_min', type: 'number', step: 'any', value: m.min ?? '' }); const max = h('input', { id: 'p_max', type: 'number', step: 'any', value: m.max ?? '' });
+  openDialog(id ? '場所を直す' : '場所を足す', [h('label', { for: 'p_name' }, '場所の名前'), name, h('label', { for: 'p_min' }, '下限(℃、なければ空)'), min, h('label', { for: 'p_max' }, '上限(℃、なければ空)'), max], async () => {
+    if (!name.value.trim()) { toast('名前を入れてください'); return false; }
+    await saveMaster('place', { name: name.value.trim(), min: min.value === '' ? '' : Number(min.value), max: max.value === '' ? '' : Number(max.value) }, id); render(); return true;
+  });
+}
+function hygDialog(id) {
+  const m = id ? masterById(id) : {};
+  const name = h('input', { id: 'g_name', value: m.name || '' }); const help = h('textarea', { id: 'g_help', rows: 3 }, m.help || '');
+  openDialog(id ? '項目を直す' : '項目を足す', [h('label', { for: 'g_name' }, '項目(短く)'), name, h('label', { for: 'g_help' }, 'くわしい説明(必要なときだけ表示)'), help], async () => {
+    if (!name.value.trim()) { toast('項目を入れてください'); return false; }
+    await saveMaster('hygiene', { name: name.value.trim(), help: help.value.trim() }, id); render(); return true;
+  });
+}
+function ccpDialog(id) {
+  const m = id ? masterById(id) : {};
+  const name = h('input', { id: 'k_name', value: m.name || '', placeholder: '例:唐揚げの加熱' });
+  const kind = h('select', { id: 'k_kind' }, Object.entries(CCP_TYPES).map(([v, l]) => h('option', { value: v }, l))); kind.value = m.kind || 'heat';
+  const crit = h('input', { id: 'k_crit', value: m.criterion || '', placeholder: '例:中心温度75℃で1分以上' });
+  const unit = h('input', { id: 'k_unit', value: m.unit || '℃' }); const min = h('input', { id: 'k_min', type: 'number', step: 'any', value: m.min ?? '' }); const max = h('input', { id: 'k_max', type: 'number', step: 'any', value: m.max ?? '' });
+  openDialog(id ? '工程を直す' : '工程を足す', [h('label', { for: 'k_name' }, '名前'), name, h('label', { for: 'k_kind' }, '種類'), kind, h('label', { for: 'k_crit' }, '基準(お店の決め事)'), crit, h('label', { for: 'k_unit' }, '単位'), unit, h('label', { for: 'k_min' }, '下限(なければ空)'), min, h('label', { for: 'k_max' }, '上限(なければ空)'), max], async () => {
+    if (!name.value.trim()) { toast('名前を入れてください'); return false; }
+    await saveMaster('ccp', { name: name.value.trim(), kind: kind.value, criterion: crit.value.trim(), unit: unit.value.trim(), min: min.value === '' ? '' : Number(min.value), max: max.value === '' ? '' : Number(max.value) }, id); render(); return true;
+  });
+}
+const HYG_EXAMPLES = [
+  ['体調', '下痢・発熱・手の傷などがないか。具合が悪い人は食品にさわる作業をしない。'],
+  ['手洗い', '作業の前・トイレのあと・生の肉や魚をさわったあとに、決めた方法で洗ったか。'],
+  ['清掃', '床・作業台・流しなど、決めた場所を掃除したか。'],
+  ['器具の洗浄・消毒', '包丁・まな板・ふきんなどを洗って消毒したか。'],
+  ['原材料の受け入れ', '届いた物の見た目・におい・温度・期限を確かめたか。'],
+  ['保管', '冷蔵・冷凍の物をすぐしまったか。期限の近い物を前に出したか。'],
+  ['交差汚染の防止', '生の物と加熱済みの物を分けて置き、道具を使い分けたか。'],
+  ['廃棄物', 'ごみを決めた場所に出し、ふたを閉めたか。'],
+  ['害虫・ねずみ', 'ねずみや虫のあとがないか確かめたか。'],
+];
+async function addHygExamples() { const have = new Set(masters('hygiene', true).map((m) => m.name)); for (const [n, hp] of HYG_EXAMPLES) if (!have.has(n)) await saveMaster('hygiene', { name: n, help: hp }); }
+
+// ---- バックアップ ----
+function renderBackup() {
+  const file = h('input', { id: 'restoreFile', type: 'file', accept: 'application/json,.json' });
+  file.addEventListener('change', async () => { if (file.files[0]) await restore(await file.files[0].text()); file.value = ''; });
+  page('バックアップ',
+    h('p', { class: 'note' }, 'データと写真は、この端末のブラウザの中だけに保存しています。ブラウザのデータを消したり、端末が壊れたりすると戻せません。ときどき書き出して、別の場所(パソコン・クラウドなど)にも置いてください。'),
+    h('p', null, `今の保存先:${MODE === 'demo' ? 'デモ(サンプル)' : '本番'}`),
+    h('p', { class: 'muted' }, backupHint()),
+    h('button', { type: 'button', class: 'primary', id: 'exportBtn', onclick: exportBackup }, '全部を書き出す(写真も含む)'),
+    h('h2', null, 'バックアップから戻す'),
+    h('p', { class: 'muted' }, '今の保存先の中身を、選んだファイルの中身に入れ替えます。入れ替える前に、今の中身も書き出しておくと安心です。'),
+    file);
+}
+async function buildBackup() {
+  const photos = await getAll('photos');
+  const ph = await Promise.all(photos.map((p) => new Promise((res) => { const fr = new FileReader(); fr.onload = () => res({ pid: p.pid, type: p.type, width: p.width, height: p.height, createdAt: p.createdAt, dataUrl: fr.result }); fr.readAsDataURL(p.blob); })));
+  return { app: APP_ID, schema: SCHEMA, mode: MODE, exportedAt: nowIso(), meta: S.meta, masters: S.masters, records: S.records, photos: ph };
+}
+async function exportBackup() {
+  const b = await buildBackup();
+  download(new Blob([JSON.stringify(b)], { type: 'application/json' }), `お店の毎日帳-${MODE === 'demo' ? 'デモ-' : ''}${today()}.json`);
+  await setMeta('lastBackupAt', nowIso()); toast('書き出しました'); render();
+  return b;
+}
+async function restore(text, skipConfirm) {
+  let b; try { b = JSON.parse(text); } catch (e) { toast('ファイルを読めませんでした'); return false; }
+  if (!b || b.app !== APP_ID || !Array.isArray(b.records)) { toast('この道具のバックアップではありません'); return false; }
+  if (b.schema > SCHEMA) { toast('新しい版のバックアップです。道具を新しくしてから戻してください'); return false; }
+  if (!skipConfirm && !window.confirm(`今の${MODE === 'demo' ? 'デモ' : '本番'}の中身を、このバックアップ(${String(b.exportedAt).slice(0, 10)})に入れ替えます。よろしいですか?`)) return false;
+  for (const s of ['meta', 'masters', 'records', 'photos']) await clearStore(s);
+  for (const [k, v] of Object.entries(b.meta || {})) await put('meta', v, k);
+  for (const m of b.masters || []) await put('masters', m);
+  for (const r of b.records) await put('records', r);
+  for (const p of b.photos || []) { const blob = await (await fetchDataUrl(p.dataUrl)); await put('photos', { pid: p.pid, blob, type: p.type, width: p.width, height: p.height, createdAt: p.createdAt }); }
+  photoUrlCache.clear(); await loadAll(); toast('戻しました'); go('#home'); return true;
+}
+// data: URL から Blob を作る(通信はしない)
+function fetchDataUrl(u) { const [head, body] = u.split(','); const mime = (head.match(/data:([^;]+)/) || [])[1] || 'application/octet-stream'; const bin = atob(body); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: mime }); }
+
+// ---- 開業・会社設立 ----
+// 外部サービスの案内は、ここに後から入れる枠。今は空(アフィリエイトリンクは入れない)。
+// 有効にするときは、【PR】などの広告表記と、提携先の条件(表示のしかた・禁止事項)を先に確かめること。
+const STARTUP_GUIDES = [];
+function renderStartup() {
+  page('開業・会社設立を考えたら',
+    h('p', { class: 'muted' }, 'この道具では手続きそのものは行いません。考え始めたときに確かめることの一覧です。必要な手続きはお店や地域によって違うので、窓口や専門家に確かめてください。'),
+    h('div', { class: 'card' }, h('b', null, '確かめることの例'),
+      h('ul', null, ['個人で始めるか、会社にするか(税金・手続き・費用の違い)', '保健所の営業許可・届出(業種で変わります)', '食品衛生責任者などの資格', '税務署への届出(開業届・青色申告の申請など)と期限', '社会保険・労働保険(人を雇うとき)', '店舗の契約・設備・消防の確認'].map((x) => h('li', null, x)))),
+    h('h2', null, 'お手伝いするサービス'),
+    STARTUP_GUIDES.length ? STARTUP_GUIDES.map((g) => h('div', { class: 'card' }, h('span', { class: 'badge corr' }, 'PR'), ' ', h('b', null, g.name), h('p', null, g.text))) : h('p', { class: 'muted', id: 'startupSlot' }, '準備中です。'));
+}
+
+// ---- 使い方・注意 ----
+function renderAbout() {
+  page('使い方・注意',
+    h('h2', null, '使い方'),
+    h('ol', null, ['「設定」で品目・温度の場所・衛生チェックの項目を登録します(「例を入れる」も使えます)。', '毎日、ホームの「今日やること」を上から順に押して入力します。', 'レシートは「レシート・売上の記録」で写真を撮り、金額と相手を入れます。', 'ときどき「バックアップ」で全部を書き出します。'].map((x) => h('li', null, x))),
+    h('h2', null, '大事な注意'),
+    h('div', { class: 'note', id: 'disclaimer' },
+      h('p', null, '・衛生管理(HACCPの考え方)の記録を助ける道具です。何をどの基準で記録するかは、お店の決め事と、業種別の手引書に合わせて決めてください。この道具を使うだけで、衛生管理が十分になるわけではありません。'),
+      h('p', null, '・経理の記録を助ける道具です。申告や青色申告の帳簿として使えるかは、内容を確かめたうえで判断してください。科目や消費税の区分は自動で入れていますが、正しいとは限りません。わからないときは税務署や税理士に相談してください。'),
+      h('p', null, '・データは端末の中だけに保存しています。外へは送りません。そのぶん、バックアップはご自身で行ってください。'),
+      h('p', null, '・保存した記録は消せません。直すときは「訂正」で新しい内容を足し、前の内容と訂正した日時が残ります。')));
+}
+
+// ---------- ダイアログ ----------
+function openDialog(title, body, onSave) {
+  const d = $('#dlg');
+  const form = h('form', { method: 'dialog' }, h('h2', { style: 'margin-top:0' }, title), ...body.flat().filter(Boolean),
+    h('div', { class: 'row', style: 'margin-top:14px' },
+      h('button', { type: 'button', value: 'cancel', id: 'dlgCancel', onclick: () => closeDialog() }, onSave ? 'やめる' : '閉じる'),
+      onSave ? h('button', { type: 'submit', class: 'primary grow', id: 'dlgSave' }, '保存') : null));
+  form.addEventListener('submit', async (e) => { e.preventDefault(); if (onSave && (await onSave()) !== false) closeDialog(); });
+  d.replaceChildren(form);
+  if (!d.open) d.showModal();
+}
+function closeDialog() { const d = $('#dlg'); if (d.open) d.close(); }
+
+// ---------- デモのサンプル ----------
+async function seedDemo() {
+  if (S.masters.length) return;
+  const items = [['玉ねぎ', 'kg', '常温の棚', 5], ['鶏もも肉', 'kg', '冷蔵庫1', 3], ['牛乳', '本', '冷蔵庫1', 4], ['卵', 'パック', '冷蔵庫1', 3], ['醤油', '本', '常温の棚', 2], ['冷凍えび', '袋', '冷凍庫', 2]];
+  const ids = [];
+  for (const [n, u, p, mn] of items) ids.push((await saveMaster('item', { name: n, unit: u, place: p, min: mn })).id);
+  const fridge = await saveMaster('place', { name: '冷蔵庫1', min: 0, max: 10 });
+  await saveMaster('place', { name: '冷凍庫', min: '', max: -15 });
+  await addHygExamples();
+  await saveMaster('ccp', { name: '唐揚げの加熱', kind: 'heat', criterion: '中心温度75℃で1分以上', unit: '℃', min: 75, max: '' });
+  await saveMaster('ccp', { name: 'カレーの冷却', kind: 'cool', criterion: '2時間以内に20℃以下', unit: '℃', min: '', max: 20 });
+  const y = new Date(); y.setDate(y.getDate() - 1); const yd = localDate(y);
+  const qtys = [8, 2, 5, 1, 3, 4];
+  for (let i = 0; i < ids.length; i++) await appendRecord('count', `count|${yd}|${ids[i]}`, { date: yd, itemId: ids[i], qty: qtys[i], unit: items[i][1] });
+  const at = new Date(y); at.setHours(9, 0, 0, 0);
+  await appendRecord('temp', uid(), { placeId: fridge.id, placeName: '冷蔵庫1', value: 4, min: 0, max: 10, ok: true, at: at.toISOString(), memo: '' });
+  // サンプルのレシート写真(その場で描いた絵。実在のお店ではない)
+  const c = document.createElement('canvas'); c.width = 300; c.height = 420; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 300, 420); g.fillStyle = '#222'; g.font = '20px sans-serif';
+  ['サンプル青果', '------------', '玉ねぎ 10kg', '合計 3,240円', '(デモ用の絵です)'].forEach((t, i) => g.fillText(t, 24, 50 + i * 40));
+  const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.8));
+  const pid = uid(); await put('photos', { pid, blob, type: 'image/jpeg', width: 300, height: 420, createdAt: nowIso() });
+  const tx = async (date, kind, amount, cp, cat, photoIds) => { const id = uid(); const e = autoEntry(kind, cat, 'cash', amount); const cc = catOf(kind, cat); const t = nowIso();
+    await appendRecord('txn', id, { txnId: id, date, kind, amount, counterparty: cp, category: cat, pay: 'cash', ...e, taxType: cc.tax, taxRate: cc.rate, photoIds: photoIds || [], memo: 'サンプル', month: monthOf(date), createdAt: t, updatedAt: t, void: false }); };
+  await tx(yd, 'purchase', 3240, 'サンプル青果', '仕入(食材)', [pid]);
+  await tx(yd, 'sale', 48600, '店頭売上', '売上');
+  await tx(yd, 'expense', 1100, 'サンプル資材店', '包装・容器');
+  await setMeta('demoSeededAt', nowIso());
+}
+
+// ---------- 起動 ----------
+const ROUTES = { home: renderHome, count: renderCount, short: renderShort, temp: renderTemp, hyg: renderHyg, receipt: renderReceipt, settings: renderSettings, backup: renderBackup, startup: renderStartup, about: renderAbout };
+function render() { const r = (location.hash || '#home').slice(1); (ROUTES[r] || renderHome)(); $('#demoBar').classList.toggle('hidden', MODE !== 'demo'); }
+async function boot() {
+  db = await openDB(); await loadAll();
+  if (MODE === 'demo') { await seedDemo(); await loadAll(); }
+}
+$('#homeBtn').addEventListener('click', () => go('#home'));
+window.addEventListener('hashchange', render);
+boot().then(render).catch((e) => { app().replaceChildren(h('p', null, '保存場所を開けませんでした。プライベートブラウズでは使えないことがあります。'), h('p', { class: 'muted' }, String(e && e.message || e))); });
+// テスト用に中を見せる(画面の操作には使わない)
+window.__shop = { S, exportCsv, buildBackup, restore, currentRecords, versionsOf, monthTotals, shortages, mode: () => MODE };
+</script>
+</body>
+</html>
