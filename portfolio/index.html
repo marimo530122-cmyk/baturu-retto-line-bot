@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 外へは通信しない。画像は同じ場所(images/)のものだけ -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>小さなお店の道具 作品集</title>
+<meta name="description" content="スマホで毎日使える、小さなお店・個人向けの業務ツールの作品集(自作のサンプル3点)。Portfolio of small, phone-first business tools.">
+<style>
+:root {
+  --bg:#f5f4ef; --panel:#fff; --text:#1c1c1a; --muted:#5d5c56; --line:#d9d8d1; --accent:#1f5fbf; --accent-text:#fff; --tag:#e7eefb; --tag-text:#163f80;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg:#141412; --panel:#201f1c; --text:#edece6; --muted:#a5a49c; --line:#38372f; --accent:#6aa5ff; --accent-text:#0b1a33; --tag:#1d2a40; --tag-text:#b9d2ff; }
+}
+:root[data-theme="dark"] { --bg:#141412; --panel:#201f1c; --text:#edece6; --muted:#a5a49c; --line:#38372f; --accent:#6aa5ff; --accent-text:#0b1a33; --tag:#1d2a40; --tag-text:#b9d2ff; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; line-height:1.65; font-size:17px; }
+main { max-width:980px; margin:0 auto; padding:16px 16px 56px; }
+header.top { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.lang button { font:inherit; min-height:44px; padding:6px 14px; border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--text); cursor:pointer; }
+.lang button[aria-pressed="true"] { background:var(--accent); color:var(--accent-text); border-color:var(--accent); }
+h1 { font-size:clamp(1.5rem, 4.5vw, 2.3rem); line-height:1.25; margin:18px 0 8px; }
+.lead { font-size:1.08rem; color:var(--muted); max-width:46em; }
+h2 { font-size:1.3rem; margin:40px 0 12px; }
+.points { display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:12px; padding:0; margin:16px 0 0; list-style:none; }
+.points li { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; }
+.points b { display:block; margin-bottom:2px; }
+.work { display:grid; grid-template-columns:minmax(0, 1fr); gap:16px; background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:18px; }
+@media (min-width:760px) { .work { grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); } }
+.work h3 { font-size:1.25rem; margin:0 0 4px; }
+.tags { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+.tag { background:var(--tag); color:var(--tag-text); border-radius:999px; padding:2px 10px; font-size:.82rem; font-weight:700; }
+.work ul { padding-left:1.2em; margin:8px 0; }
+.shots { display:flex; gap:10px; overflow-x:auto; padding-bottom:6px; scroll-snap-type:x mandatory; }
+.shots img { width:180px; height:auto; flex:0 0 auto; border-radius:16px; border:1px solid var(--line); scroll-snap-align:start; background:#fff; }
+.demo { display:inline-flex; align-items:center; min-height:44px; padding:8px 16px; border-radius:12px; background:var(--accent); color:var(--accent-text); text-decoration:none; font-weight:700; }
+.demo.off { background:transparent; color:var(--muted); border:1px dashed var(--line); font-weight:400; }
+.steps { counter-reset:s; list-style:none; padding:0; display:grid; gap:10px; }
+.steps li { counter-increment:s; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px 12px 52px; position:relative; }
+.steps li::before { content:counter(s); position:absolute; left:14px; top:12px; width:26px; height:26px; border-radius:50%; background:var(--accent); color:var(--accent-text); display:grid; place-items:center; font-weight:700; font-size:.9rem; }
+.note { font-size:.9rem; color:var(--muted); border-top:1px solid var(--line); margin-top:36px; padding-top:14px; }
+/* 出品画像(1280×769)を描くときの表示 */
+body.card-mode { background:#f5f4ef; color:#1c1c1a; }
+#gallery-card { width:1280px; height:769px; display:grid; grid-template-columns:1fr 430px; gap:40px; padding:56px 64px; background:linear-gradient(135deg,#f7f5ee 0%,#e9eef8 100%); color:#1c1c1a; overflow:hidden; }
+#gallery-card .kicker { color:#1f5fbf; font-weight:700; font-size:22px; letter-spacing:.02em; }
+#gallery-card h1 { font-size:58px; margin:10px 0 16px; line-height:1.15; }
+#gallery-card p.sub { font-size:26px; color:#3d3c37; margin:0 0 20px; }
+#gallery-card ul { font-size:25px; padding-left:1.1em; margin:0; line-height:1.7; }
+#gallery-card .badge { display:inline-block; margin-top:26px; background:#1f5fbf; color:#fff; border-radius:999px; padding:8px 20px; font-size:22px; font-weight:700; }
+#gallery-card .phone { align-self:start; width:430px; border-radius:36px; border:10px solid #1c1c1a; overflow:hidden; background:#fff; box-shadow:0 18px 40px rgba(0,0,0,.18); }
+#gallery-card .phone img { display:block; width:100%; height:auto; }
+</style>
+</head>
+<body>
+<main id="page">
+  <header class="top">
+    <strong id="brand"></strong>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="ja">日本語</button>
+      <button type="button" data-lang="en">English</button>
+    </div>
+  </header>
+  <h1 id="title"></h1>
+  <p class="lead" id="lead"></p>
+  <ul class="points" id="points"></ul>
+
+  <h2 id="worksTitle"></h2>
+  <div id="works"></div>
+
+  <h2 id="stepsTitle"></h2>
+  <ol class="steps" id="steps"></ol>
+
+  <p class="note" id="note"></p>
+</main>
+
+<script>
+'use strict';
+// デモのリンク。公開を確かめたものだけ入れる(空ならボタンを「準備中」にする)。
+// お店の毎日帳は公開がまだ承認されていないので空にしてある。
+const LINKS = {
+  shop: '',
+  terms: 'https://marimo530122-cmyk.github.io/baturu-retto-line-bot/',
+  browser: 'https://marimo530122-cmyk.github.io/baturu-retto-line-bot/browser-check/',
+};
+
+const T = {
+  ja: {
+    brand: '小さなお店の道具 作品集',
+    title: 'スマホで毎日使える、小さなお店の業務ツールを作ります',
+    lead: '棚卸し・温度や衛生の記録・レシートの整理など、紙やメモで続けている毎日の作業を、片手で終わる1枚の画面にします。下の3つは、自分で作って公開しているサンプルです。',
+    points: [
+      ['スマホで片手', '大きなボタンと少ないタップ。専門用語は表に出しません。'],
+      ['データは端末の中', '入力した内容や写真を外のサーバーに送らない作りにできます。'],
+      ['消えない記録', '直すときは前の内容を残して「訂正」を足す形にできます。'],
+      ['動作を自動で確認', '本物のブラウザで画面を動かす確認手順も一緒に作ります。'],
+    ],
+    worksTitle: '作ったもの(自作のサンプル)',
+    demo: 'デモを開く', demoOff: 'デモは公開準備中',
+    stepsTitle: '進め方',
+    steps: [
+      'いまの作業と困りごとを聞きます(紙の記録表などがあれば見せてください)。',
+      '画面の試作を作り、スマホで触ってもらいます。',
+      '直してほしい所を反映し、動作の確認結果と一緒にお渡しします。',
+      '使い方の説明と、できること・できないことをまとめてお渡しします。',
+    ],
+    note: '※ ここに載せているのは自作のサンプルで、お客さまの案件ではありません。画面のデータはすべて試し用です。衛生管理(HACCP)や経理の道具は記録の補助で、何を記録するか・申告にどう使うかは、お店の決め事や専門家への確認が前提です。',
+    works: {
+      shop: { name: 'お店の毎日帳', sub: '店舗管理ツール(段階1)', tags: ['1枚のHTML', '端末内保存', 'オフラインで動く'],
+        what: '棚卸し・足りない物・温度・衛生チェック・レシート/売上の記録を、1つの「今日やること」にまとめました。',
+        bullets: ['数を入れるだけで、最低在庫を下回った物を「足りない物」に集めてコピー', '温度が基準から外れたら赤く表示し、対応メモを残せる', 'レシートは端末の中で写真を縮めて保存、月の合計とCSV', '保存した記録は消さず、訂正は履歴として残る', 'サンプル入りのデモは本番のデータと分けて保存'] },
+      terms: { name: '規約チェッカー', sub: '利用規約・同意文の注意点に色を付ける', tags: ['送信なし', 'AIなし', '7種類を判定'],
+        what: '利用規約や同意文を貼ると、自動更新・解約の条件・違約金など、契約前に気をつけたい文に色を付けます。',
+        bullets: ['7種類(自動更新・解約の条件・第三者提供・無料期間後の課金・返金不可・違約金・最低利用期間)', '「〜しません」などの打ち消しは外す', '貼った文章は外へ送らない', '「見落としがありえます」を常に表示'] },
+      browser: { name: 'ブラウザ情報もれ診断', sub: 'ブラウザから見えている情報を一覧に', tags: ['送信なし', '保存なし', '10項目'],
+        what: '今のブラウザから、ウェブサイトに見えている可能性がある情報を読み取り、やさしい言葉で説明します。',
+        bullets: ['ユーザーエージェント・画面・タイムゾーン・言語など10項目', '「何が見えている?」「なぜ気をつける?」を一言ずつ', '読み取った情報は保存も送信もしない'] },
+    },
+    card: { kicker: '小さなお店・個人向けのツール制作', badge: 'スマホで片手・データは端末の中' },
+  },
+  en: {
+    brand: 'Small-Shop Tools — Portfolio',
+    title: 'I build simple, phone-first tools for small shops',
+    lead: 'Daily stock counts, temperature and hygiene logs, receipt records — I turn the paper-and-memo routines of a small shop into one screen you can finish with one hand. The three items below are self-made samples.',
+    points: [
+      ['One-handed on a phone', 'Large buttons, few taps, no jargon on the main screens.'],
+      ['Data stays on the device', 'Entries and photos can be kept off any external server.'],
+      ['Records are never erased', 'Corrections are added as new versions; the original stays.'],
+      ['Tested automatically', 'Each tool ships with a script that runs the real screens in a browser.'],
+    ],
+    worksTitle: 'Work samples (self-made)',
+    demo: 'Open demo', demoOff: 'Demo coming soon',
+    stepsTitle: 'How I work',
+    steps: [
+      'You tell me about your current routine and pain points (paper forms help).',
+      'I build a clickable prototype you can try on your phone.',
+      'I apply your feedback and deliver the tool with its test results.',
+      'You get a short guide covering what the tool does — and what it does not do.',
+    ],
+    note: 'These are self-made samples, not client projects; all on-screen data is test data. The food-safety (HACCP) and bookkeeping tools assist with record-keeping only — what to record and how to use it for tax filing depend on your own rules and professional advice.',
+    works: {
+      shop: { name: 'Daily Shop Log', sub: 'Shop management tool (stage 1)', tags: ['Single HTML file', 'On-device storage', 'Works offline'],
+        what: 'Stock counts, shortages, temperature and hygiene checks and receipt/sales records, gathered into one “Today” screen.',
+        bullets: ['Enter counts; items below minimum stock go to a copyable shortage list', 'Out-of-range temperatures turn red, with a note for the action taken', 'Receipt photos are resized on the device; monthly totals and CSV export', 'Saved records are never deleted — corrections keep a history', 'A demo with sample data is stored separately from real data'] },
+      terms: { name: 'Terms Checker', sub: 'Highlights the caution points in terms of service (Japanese)', tags: ['No upload', 'No AI', '7 categories'],
+        what: 'Paste Japanese terms or consent text and it highlights sentences worth checking before you sign: auto-renewal, cancellation rules, penalties and more.',
+        bullets: ['7 categories: auto-renewal, cancellation terms, third-party sharing, charges after a free trial, no refunds, penalties, minimum term', 'Negated sentences (“we do not…”) are skipped', 'The pasted text never leaves the page', 'Always shows a “may miss things” notice'] },
+      browser: { name: 'Browser Exposure Check', sub: 'Lists what your browser reveals (Japanese)', tags: ['No upload', 'No storage', '10 items'],
+        what: 'Reads what websites may be able to see from your current browser and explains each item in plain words.',
+        bullets: ['10 items, including user agent, screen, time zone and language', 'For each: what is visible, and why it matters', 'Nothing it reads is stored or sent'] },
+    },
+    card: { kicker: 'Simple tools for small shops', badge: 'One-handed · data stays on device' },
+  },
+};
+const IMAGES = { shop: ['shop-home.png', 'shop-temp.png', 'shop-short.png', 'shop-receipt.png'], terms: ['terms-result.png'], browser: ['browser-result.png'] };
+const ALT = { ja: '画面の例', en: 'Screenshot' };
+
+function el(tag, attrs, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k)); return e; }
+const params = new URLSearchParams(location.search);
+function pickLang() {
+  if (params.get('lang') === 'en' || params.get('lang') === 'ja') return params.get('lang');
+  try { const s = localStorage.getItem('portfolio-lang'); if (s === 'ja' || s === 'en') return s; } catch (e) { /* 無視 */ }
+  return (navigator.language || '').startsWith('ja') ? 'ja' : 'en';
+}
+
+function render(lang) {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  document.title = t.brand;
+  document.getElementById('brand').textContent = t.brand;
+  document.getElementById('title').textContent = t.title;
+  document.getElementById('lead').textContent = t.lead;
+  document.getElementById('points').replaceChildren(...t.points.map(([b, s]) => el('li', null, el('b', { text: b }), s)));
+  document.getElementById('worksTitle').textContent = t.worksTitle;
+  document.getElementById('works').replaceChildren(...['shop', 'terms', 'browser'].map((id) => {
+    const w = t.works[id];
+    const demo = LINKS[id] ? el('a', { class: 'demo', href: LINKS[id], rel: 'noopener', 'data-demo': id }, t.demo) : el('span', { class: 'demo off', 'data-demo': id }, t.demoOff);
+    return el('article', { class: 'work', id: 'work-' + id },
+      el('div', null, el('h3', { text: w.name }), el('div', { class: 'muted', text: w.sub }), el('div', { class: 'tags' }, w.tags.map((x) => el('span', { class: 'tag', text: x }))),
+        el('p', { text: w.what }), el('ul', null, w.bullets.map((b) => el('li', { text: b }))), demo),
+      el('div', { class: 'shots' }, IMAGES[id].map((src) => el('img', { src: 'images/' + src, alt: `${w.name} ${ALT[lang]}`, loading: 'lazy', width: '390', height: '844' }))));
+  }));
+  document.getElementById('stepsTitle').textContent = t.stepsTitle;
+  document.getElementById('steps').replaceChildren(...t.steps.map((s) => el('li', { text: s })));
+  document.getElementById('note').textContent = t.note;
+  document.querySelectorAll('.lang button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+}
+
+// 出品画像(1280×769)を描く: ?card=shop|terms|browser&lang=ja|en
+function renderCard(id, lang) {
+  const t = T[lang]; const w = t.works[id];
+  document.body.className = 'card-mode';
+  document.documentElement.lang = lang;
+  document.body.replaceChildren(el('section', { id: 'gallery-card' },
+    el('div', null, el('div', { class: 'kicker', text: t.card.kicker }), el('h1', { text: w.name }), el('p', { class: 'sub', text: w.sub }),
+      el('ul', null, w.bullets.slice(0, 3).map((b) => el('li', { text: b }))), el('div', { class: 'badge', text: t.card.badge })),
+    el('div', { class: 'phone' }, el('img', { src: 'images/' + IMAGES[id][0], alt: w.name }))));
+}
+
+const card = params.get('card');
+if (card && T.ja.works[card]) renderCard(card, params.get('lang') === 'en' ? 'en' : 'ja');
+else {
+  let lang = pickLang(); render(lang);
+  document.querySelectorAll('.lang button').forEach((b) => b.addEventListener('click', () => { lang = b.dataset.lang; try { localStorage.setItem('portfolio-lang', lang); } catch (e) { /* 無視 */ } render(lang); }));
+}
+</script>
+</body>
+</html>

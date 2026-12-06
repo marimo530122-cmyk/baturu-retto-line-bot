@@ -144,6 +144,9 @@ Claude API で自動的に構造化し、このリポジトリの `docs/daily-lo
   取引には借方・貸方・消費税区分/税率・証憑の紐付け・月次締めの保存枠を持たせ、将来の帳簿・申告用資料の生成に備える(段階1では作らない)。
   HACCP・税務で「完全対応」「税理士不要」などの保証表現は書かない。外部サービス案内の枠は空(有効化は PR 表記と提携条件の確認が先)。
   確認は `node shop-tool/test/check.js`。公開は未設定(利用者が決める)。詳細は `shop-tool/README.md`。
+- `portfolio/` — 作品集(Fiverr・ココナラ・Upwork で使い回す)。自作サンプル3点を日本語/英語で紹介する1枚のページと、
+  出品画像6枚(`gallery/`、1280×769)。画像は `node portfolio/tools/capture.js` で道具の本物の画面から作る。確認は `node portfolio/test/check.js`。
+  自作のサンプルと明記し、架空の実績・評価・保証表現・連絡先は載せない。デモのリンクは公開を確かめたものだけ。公開は未設定(利用者が決める)。
 - `haccp_to_accounting.py` — 納品書・食材・賞味期限の写真/動画をGeminiで読み、HACCP受入記録と
   freee用仕訳CSVを作る。処理済みは `inputs/done/` に移して二重記録を防ぐ。入力画像と出力CSVはGitに入れない。
 - `.github/workflows/haccp-accounting.yml` — 上をGoogleドライブのフォルダリンクから実行する。
